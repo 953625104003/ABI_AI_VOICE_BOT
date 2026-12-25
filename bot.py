@@ -1,3 +1,4 @@
+
 import discord
 from discord.ext import commands
 from openai import OpenAI
@@ -6,6 +7,7 @@ from gtts import gTTS
 
 import os
 import sys
+import shutil
 import tempfile
 import asyncio
 import yt_dlp
@@ -18,21 +20,29 @@ load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
 GROQ_KEY = os.getenv("GROQ_API_KEY")
 
-FFMPEG_PATH = (
-    r"C:\Users\Abi Vetri Velan\AppData\Local\Microsoft\WinGet\Packages"
-    r"\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe"
-    r"\ffmpeg-9.1-full_build\bin\ffmpeg.exe"
-)
+# Cross-platform FFmpeg support
+if os.name == "nt":
+
+    FFMPEG_PATH = (
+        r"C:\Users\Abi Vetri Velan\AppData\Local\Microsoft\WinGet\Packages"
+        r"\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe"
+        r"\ffmpeg-9.1-full_build\bin\ffmpeg.exe"
+    )
+
+else:
+    FFMPEG_PATH = shutil.which("ffmpeg") or "ffmpeg"
+
 
 MODEL = "openai/gpt-oss-20b"
 
+
 if not TOKEN:
-    raise ValueError("DISCORD_TOKEN missing in .env")
+    raise ValueError("DISCORD_TOKEN missing in environment variables!")
 
 if not GROQ_KEY:
-    raise ValueError("GROQ_API_KEY missing in .env")
+    raise ValueError("GROQ_API_KEY missing in environment variables!")
 
-if not os.path.exists(FFMPEG_PATH):
+if os.name == "nt" and not os.path.exists(FFMPEG_PATH):
     raise FileNotFoundError("FFmpeg not found!")
 
 
@@ -79,6 +89,7 @@ async def on_ready():
     print("ABI AI VOICE BOT ONLINE!")
     print("BOT NAME:", bot.user)
     print("MUSIC PLAYER: READY")
+    print("FFMPEG:", FFMPEG_PATH)
     print("--------------------------------")
 
 
@@ -124,6 +135,7 @@ async def speak_reply(guild, reply):
         audio_file = None
 
         try:
+
             print("Generating voice...")
 
             language = "ta" if any(
@@ -137,7 +149,10 @@ async def speak_reply(guild, reply):
             ) as f:
                 audio_file = f.name
 
-            tts = gTTS(text=reply, lang=language)
+            tts = gTTS(
+                text=reply,
+                lang=language
+            )
 
             await asyncio.to_thread(
                 tts.save,
@@ -167,18 +182,24 @@ async def speak_reply(guild, reply):
 
                 loop.call_soon_threadsafe(playback_done.set)
 
-            voice.play(source, after=after_playback)
+            voice.play(
+                source,
+                after=after_playback
+            )
 
             await playback_done.wait()
 
         except Exception as e:
+
             print("VOICE ERROR:", repr(e))
 
         finally:
 
             if audio_file and os.path.exists(audio_file):
+
                 try:
                     os.remove(audio_file)
+
                 except OSError:
                     print("Temporary audio cleanup failed.")
 
@@ -227,12 +248,14 @@ async def play(ctx, *, song_name):
     try:
 
         if voice is None:
+
             voice = await channel.connect(
                 self_deaf=False,
                 self_mute=False
             )
 
         elif voice.channel != channel:
+
             await voice.move_to(channel)
 
         await ctx.send(f"🔎 Searching: **{song_name}**")
@@ -305,6 +328,7 @@ async def pause(ctx):
     voice = ctx.guild.voice_client
 
     if voice and voice.is_playing():
+
         voice.pause()
         await ctx.send("⏸️ Song paused!")
 
@@ -320,6 +344,7 @@ async def resume(ctx):
     voice = ctx.guild.voice_client
 
     if voice and voice.is_paused():
+
         voice.resume()
         await ctx.send("▶️ Song resumed!")
 
@@ -337,6 +362,7 @@ async def stop(ctx):
     if voice and (
         voice.is_playing() or voice.is_paused()
     ):
+
         voice.stop()
         await ctx.send("⏹️ Song stopped!")
 
@@ -362,17 +388,20 @@ async def on_voice_state_update(member, before, after):
         voice = member.guild.voice_client
 
         if voice is None:
+
             await channel.connect(
                 self_deaf=False,
                 self_mute=False
             )
 
         elif voice.channel != channel:
+
             await voice.move_to(channel)
 
         print("AI JOINED VOICE CHANNEL:", channel.name)
 
     except Exception as e:
+
         print("AUTO JOIN ERROR:", repr(e))
 
 
@@ -390,17 +419,20 @@ async def join(ctx):
     try:
 
         if ctx.guild.voice_client is None:
+
             await channel.connect(
                 self_deaf=False,
                 self_mute=False
             )
 
         else:
+
             await ctx.guild.voice_client.move_to(channel)
 
         await ctx.send("AI joined your voice channel!")
 
     except Exception as e:
+
         print("JOIN ERROR:", repr(e))
         await ctx.send("Voice connection failed!")
 
@@ -413,10 +445,12 @@ async def leave(ctx):
     voice = ctx.guild.voice_client
 
     if voice:
+
         await voice.disconnect()
         await ctx.send("AI left the voice channel!")
 
     else:
+
         await ctx.send("AI is not connected!")
 
 
