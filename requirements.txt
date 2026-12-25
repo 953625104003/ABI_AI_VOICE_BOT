@@ -1,0 +1,6 @@
+discord.py[voice]
+openai
+python-dotenv
+gTTS
+yt-dlp
+PyNaCl
